@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --studio-bg: #101114;
+    --studio-secondary: #181A20;
+    --studio-card: #20232A;
+    --studio-amber: #FFB547;
+    --studio-amber-dark: #E58A35;
+    --studio-text: #F5F5F5;
+    --studio-muted: #A0A4AD;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    background-color: #101114;
+    color: #F5F5F5;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* Custom subtle dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #101114;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2A2E37;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3A404D;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
