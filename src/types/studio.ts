@@ -14,15 +14,11 @@ export interface SectionMarker {
   startTime: number;
   endTime: number;
   isHook?: boolean;
-  confidence?: number;
 }
 
 export interface LoudnessMetrics {
-  integratedLufs: number;
-  truePeakDb: number;
   rmsDb: number;
-  dynamicRangeDb: number;
-  isStreamingReady: boolean;
+  samplePeakDb: number;
 }
 
 export interface VisualCustomization {
@@ -35,20 +31,15 @@ export interface VisualCustomization {
 export interface StudioProject {
   id: string;
   title: string;
-  subtitle: string;
-  artist: string;
-  format: 'WAV' | 'MP3' | 'FLAC' | 'AIFF';
+  format: string;
   sampleRate: number;
-  bitDepth: number;
   channels: 'Stereo' | 'Mono';
   fileSizeBytes: number;
   duration: number;
-  bpm: number;
-  musicalKey: string;
   status: ProjectStatus;
   lastEdited: string;
   createdAt: string;
-  audioUrl: string | null;
+  audioUrl: string;
   fileName: string;
   peaks: number[];
   loudness: LoudnessMetrics;
@@ -62,7 +53,7 @@ export interface BatchQueueItem {
   id: string;
   fileName: string;
   format: string;
-  duration: number;
+  duration: number | null;
   sizeBytes: number;
   progress: number;
   status: BatchStatus;
@@ -101,14 +92,11 @@ export interface StudioSettings {
   fullName: string;
   email: string;
   appearance: 'graphite' | 'system';
-  visualTheme: VisualCustomization['theme'];
-  outputDevice: string;
-  sampleRate: '44.1 kHz' | '48 kHz' | '96 kHz';
-  playbackBuffer: '256 samples' | '512 samples' | '1024 samples';
+  sampleRate: '' | '44.1 kHz' | '48 kHz' | '96 kHz';
+  playbackBuffer: '' | '256 samples' | '512 samples' | '1024 samples';
   autoNormalizeImports: boolean;
-  defaultAudioFormat: 'MP3 (320 kbps)' | 'WAV (24-bit)' | 'FLAC';
-  defaultVideoQuality: '1080p HD (16:9)' | '4K UHD (16:9)' | '1080p Vertical (9:16)';
-  saveLocation: string;
+  defaultAudioFormat: '' | 'MP3 (320 kbps)' | 'WAV (24-bit)' | 'FLAC';
+  defaultVideoQuality: '' | '1080p HD (16:9)' | '4K UHD (16:9)' | '1080p Vertical (9:16)';
   notifyExportComplete: boolean;
   notifyBatchAlerts: boolean;
   notifyProductUpdates: boolean;

@@ -38,14 +38,17 @@ export const WaveformCanvas: React.FC<WaveformCanvasProps> = ({
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
 
-    const barCount = peaks.length || 120;
+    if (peaks.length === 0) return;
+
+    const barCount = peaks.length;
     const step = width / barCount;
     const barWidth = Math.max(2, step * 0.62);
     const centerY = height / 2;
 
     for (let i = 0; i < barCount; i++) {
-      const val = peaks[i] ?? 0.2;
-      const barHeight = Math.max(8, val * (height - 16));
+      const val = peaks[i];
+      if (val <= 0) continue;
+      const barHeight = val * (height - 16);
       const x = i * step + (step - barWidth) / 2;
       const y = centerY - barHeight / 2;
       const ratio = i / barCount;

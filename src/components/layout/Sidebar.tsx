@@ -13,7 +13,6 @@ import {
   AudioWaveform,
   X,
 } from 'lucide-react';
-import { ProgressBar } from '../common/ProgressBar';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -94,23 +93,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         </nav>
       </div>
 
-      {/* Bottom Pro Workspace Card & Footer */}
+      {/* Workspace Action & Footer */}
       <div className="p-4 space-y-3 border-t border-white/[0.06]">
         <div className="rounded-xl bg-[#20232A] border border-white/[0.08] p-3.5">
           <div className="text-[10px] font-semibold tracking-[0.14em] text-[#FFB547] uppercase">
-            Pro Workspace
+            Ready to create?
           </div>
-          <p className="text-xs font-medium text-[#F5F5F5] mt-1">Room to create.</p>
-          <ProgressBar value={36.8} className="mt-2.5" />
-          <div className="flex items-center justify-between mt-2 text-[11px] text-[#A0A4AD]">
-            <span>18.4 GB of 50 GB used</span>
-          </div>
+          <p className="text-xs font-medium text-[#F5F5F5] mt-1">Import audio to start a project.</p>
           <NavLink
-            to="/settings"
+            to="/studio"
             onClick={onCloseMobile}
             className="inline-flex items-center gap-1 text-xs font-medium text-[#FFB547] hover:text-[#E58A35] mt-2 transition-colors"
           >
-            Manage plan <ArrowUpRight className="w-3.5 h-3.5" />
+            Start creating <ArrowUpRight className="w-3.5 h-3.5" />
           </NavLink>
         </div>
 

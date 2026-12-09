@@ -1,42 +1,27 @@
 import { Mp3Encoder } from '@breezystack/lamejs';
 
 export async function exportProjectToMp3(
-  audioUrl: string | null,
-  peaks: number[],
-  duration: number,
+  audioUrl: string,
   bitrateKbps = 320,
   sampleRate = 44100
 ): Promise<Blob> {
   const targetRate = sampleRate;
+  const resp = await fetch(audioUrl);
+  if (!resp.ok) throw new Error('Unable to read the project audio.');
+  const arrayBuf = await resp.arrayBuffer();
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ctx = new AudioCtx();
   let leftSamples: Int16Array;
-
-  if (audioUrl) {
-    const resp = await fetch(audioUrl);
-    const arrayBuf = await resp.arrayBuffer();
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AudioCtx();
-    try {
-      const decoded = await ctx.decodeAudioData(arrayBuf);
-      const floatData = decoded.getChannelData(0);
-      leftSamples = new Int16Array(floatData.length);
-      for (let i = 0; i < floatData.length; i++) {
-        const s = Math.max(-1, Math.min(1, floatData[i]));
-        leftSamples[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-      }
-    } finally {
-      await ctx.close();
+  try {
+    const decoded = await ctx.decodeAudioData(arrayBuf);
+    const floatData = decoded.getChannelData(0);
+    leftSamples = new Int16Array(floatData.length);
+    for (let i = 0; i < floatData.length; i++) {
+      const s = Math.max(-1, Math.min(1, floatData[i]));
+      leftSamples[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
     }
-  } else {
-    // Generate a clean 2-second synthesized preview tone from project peaks when no file is uploaded
-    const previewSeconds = Math.min(2, Math.max(1, duration));
-    const totalSamples = Math.floor(targetRate * previewSeconds);
-    leftSamples = new Int16Array(totalSamples);
-    for (let i = 0; i < totalSamples; i++) {
-      const peakIdx = Math.floor((i / totalSamples) * Math.max(1, peaks.length));
-      const amp = (peaks[peakIdx] ?? 0.3) * 0.25;
-      const sample = Math.sin((2 * Math.PI * 220 * i) / targetRate) * amp;
-      leftSamples[i] = sample * 0x7fff;
-    }
+  } finally {
+    await ctx.close();
   }
 
   const encoder = new Mp3Encoder(1, targetRate, bitrateKbps);

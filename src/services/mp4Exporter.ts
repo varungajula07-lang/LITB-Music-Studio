@@ -58,9 +58,9 @@ export async function exportProjectToVideo(
     const barCount = 48;
     const barW = (width * 0.88) / barCount;
     for (let i = 0; i < barCount; i++) {
-      const peak = project.peaks[i % project.peaks.length] ?? 0.4;
+      const peak = project.peaks[i % project.peaks.length] ?? 0;
       const pulse = 0.85 + 0.15 * Math.sin(frame * 0.2 + i * 0.4);
-      const h = Math.max(12, peak * pulse * (height * 0.42));
+      const h = peak * pulse * (height * 0.42);
       ctx.fillStyle = i / barCount <= frame / totalFrames ? project.visuals.accentColor : '#2A2E37';
       ctx.fillRect(width * 0.06 + i * barW, height * 0.62 - h / 2, barW * 0.65, h);
     }

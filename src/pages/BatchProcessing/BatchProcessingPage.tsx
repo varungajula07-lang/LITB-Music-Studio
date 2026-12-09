@@ -9,8 +9,6 @@ import {
   Clock,
   RotateCcw,
   Trash2,
-  Pause,
-  Download,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
@@ -26,7 +24,6 @@ export const BatchProcessingPage: React.FC = () => {
   const addBatchFiles = useStudioStore((s) => s.addBatchFiles);
   const removeBatchItem = useStudioStore((s) => s.removeBatchItem);
   const retryBatchItem = useStudioStore((s) => s.retryBatchItem);
-  const updateBatchItem = useStudioStore((s) => s.updateBatchItem);
   const pushToast = useStudioStore((s) => s.pushToast);
 
   const handleFiles = (files: FileList | null) => {
@@ -35,7 +32,7 @@ export const BatchProcessingPage: React.FC = () => {
       id: `b-${Date.now()}-${idx}`,
       fileName: file.name,
       format: `${file.name.split('.').pop()?.toUpperCase() || 'AUDIO'} → MP3`,
-      duration: 180,
+      duration: null,
       sizeBytes: file.size,
       progress: 0,
       status: 'Queued' as const,
@@ -45,16 +42,6 @@ export const BatchProcessingPage: React.FC = () => {
     pushToast({
       title: `Added ${newItems.length} file(s) to queue`,
       variant: 'success',
-    });
-
-    // Simulate queue progression for newly added files
-    newItems.forEach((item, idx) => {
-      setTimeout(() => {
-        updateBatchItem(item.id, { status: 'Processing', progress: 45 });
-        setTimeout(() => {
-          updateBatchItem(item.id, { status: 'Completed', progress: 100 });
-        }, 1400);
-      }, 600 * (idx + 1));
     });
   };
 
@@ -120,7 +107,7 @@ export const BatchProcessingPage: React.FC = () => {
         <UploadCloud className="w-10 h-10 text-[#FFB547] mx-auto mb-3" />
         <p className="text-base font-semibold text-[#F5F5F5]">Drop your audio files here</p>
         <p className="text-xs text-[#A0A4AD] mt-1">
-          WAV, MP3, FLAC or AIFF · Up to 500 MB per file
+          WAV, MP3, FLAC or AIFF audio files
         </p>
         <div className="mt-4">
           <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
@@ -132,17 +119,17 @@ export const BatchProcessingPage: React.FC = () => {
       {/* Status Summary Bar */}
       <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
         <span className="px-3 py-1.5 rounded-lg bg-[#20232A] border border-white/[0.08] text-[#F5F5F5]">
-          {String(batchQueue.length).padStart(2, '0')} files in queue
+          {batchQueue.length} {batchQueue.length === 1 ? 'file' : 'files'} in queue
         </span>
         <span className="px-3 py-1.5 rounded-lg bg-emerald-400/10 text-emerald-400">
-          {String(completedCount).padStart(2, '0')} completed
+          {completedCount} completed
         </span>
         <span className="px-3 py-1.5 rounded-lg bg-[#FFB547]/10 text-[#FFB547]">
-          {String(processingCount).padStart(2, '0')} processing
+          {processingCount} processing
         </span>
         {failedCount > 0 && (
           <span className="px-3 py-1.5 rounded-lg bg-red-400/10 text-red-400">
-            {String(failedCount).padStart(2, '0')} needs attention
+            {failedCount} needs attention
           </span>
         )}
       </div>
@@ -151,7 +138,7 @@ export const BatchProcessingPage: React.FC = () => {
       <Card className="p-5">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-semibold text-[#F5F5F5]">Processing queue</h2>
-          <span className="text-xs text-[#A0A4AD]">Normalize -14 LUFS · WAV → MP3</span>
+          <span className="text-xs text-[#A0A4AD]">Files waiting in your queue</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -168,28 +155,39 @@ export const BatchProcessingPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.06]">
-              {batchQueue.map((item) => (
+              {batchQueue.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center">
+                    <p className="text-sm font-medium text-[#F5F5F5]">Your processing queue is empty.</p>
+                    <p className="text-xs text-[#A0A4AD] mt-1">Add files to get started.</p>
+                  </td>
+                </tr>
+              ) : batchQueue.map((item) => (
                 <React.Fragment key={item.id}>
                   <tr className="hover:bg-white/[0.02]">
                     <td className="py-3 pr-3 font-medium text-[#F5F5F5]">{item.fileName}</td>
                     <td className="py-3 pr-3 text-xs text-[#A0A4AD]">{item.format}</td>
                     <td className="py-3 pr-3 text-xs font-mono text-[#A0A4AD]">
-                      {formatTime(item.duration)}
+                      {item.duration === null ? '—' : formatTime(item.duration)}
                     </td>
                     <td className="py-3 pr-3 text-xs text-[#A0A4AD]">
                       {formatBytes(item.sizeBytes)}
                     </td>
                     <td className="py-3 pr-3">
-                      <ProgressBar
-                        value={item.progress}
-                        variant={
-                          item.status === 'Completed'
-                            ? 'success'
-                            : item.status === 'Failed'
-                            ? 'danger'
-                            : 'amber'
-                        }
-                      />
+                      {item.status === 'Queued' ? (
+                        <span className="text-xs text-[#A0A4AD]">Waiting</span>
+                      ) : (
+                        <ProgressBar
+                          value={item.progress}
+                          variant={
+                            item.status === 'Completed'
+                              ? 'success'
+                              : item.status === 'Failed'
+                              ? 'danger'
+                              : 'amber'
+                          }
+                        />
+                      )}
                     </td>
                     <td className="py-3 pr-3">
                       <span
@@ -255,33 +253,6 @@ export const BatchProcessingPage: React.FC = () => {
           </table>
         </div>
 
-        {/* Footer */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 mt-4 border-t border-white/[0.08]">
-          <span className="text-xs text-[#A0A4AD]">Estimated time remaining: 01:42</span>
-          <div className="flex items-center gap-2.5">
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<Pause className="w-3.5 h-3.5" />}
-              onClick={() => pushToast({ title: 'Queue paused', variant: 'info' })}
-            >
-              Pause all
-            </Button>
-            <Button
-              size="sm"
-              leftIcon={<Download className="w-3.5 h-3.5" />}
-              onClick={() =>
-                pushToast({
-                  title: 'Completed files ready',
-                  description: `${completedCount} normalized MP3 files packaged.`,
-                  variant: 'success',
-                })
-              }
-            >
-              Download completed
-            </Button>
-          </div>
-        </div>
       </Card>
     </motion.div>
   );

@@ -55,26 +55,6 @@ export const PersistentPlayer: React.FC = () => {
     }
   }, [isPlaying, activeProject?.audioUrl, setIsPlaying]);
 
-  // Fallback timer for demo projects without an uploaded audioUrl
-  useEffect(() => {
-    if (!isPlaying || activeProject?.audioUrl) return;
-    const interval = setInterval(() => {
-      const state = useStudioStore.getState();
-      const next = state.currentTime + 0.25;
-      if (next >= duration) {
-        if (state.isLooping) {
-          state.setCurrentTime(0);
-        } else {
-          state.setIsPlaying(false);
-          state.setCurrentTime(0);
-        }
-      } else {
-        state.setCurrentTime(next);
-      }
-    }, 250);
-    return () => clearInterval(interval);
-  }, [isPlaying, activeProject?.audioUrl, duration]);
-
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nextTime = Number(e.target.value);
     setCurrentTime(nextTime);
@@ -118,7 +98,7 @@ export const PersistentPlayer: React.FC = () => {
             {activeProject?.title ?? 'No track selected'}
           </p>
           <p className="text-xs text-[#A0A4AD] truncate">
-            {activeProject ? `${activeProject.artist} · ${activeProject.subtitle}` : 'Upload audio to begin'}
+            {activeProject?.fileName ?? 'Upload audio to begin'}
           </p>
         </div>
       </div>
@@ -146,8 +126,11 @@ export const PersistentPlayer: React.FC = () => {
             whileHover={{ scale: 1.06 }}
             whileTap={{ scale: 0.94 }}
             type="button"
-            onClick={togglePlay}
-            className="w-9 h-9 rounded-full bg-gradient-to-r from-[#FFB547] to-[#E58A35] text-[#101114] flex items-center justify-center shadow-amber-glow-sm"
+            disabled={!activeProject?.audioUrl}
+            onClick={() => {
+              if (activeProject?.audioUrl) togglePlay();
+            }}
+            className="w-9 h-9 rounded-full bg-gradient-to-r from-[#FFB547] to-[#E58A35] text-[#101114] flex items-center justify-center shadow-amber-glow-sm disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label={isPlaying ? 'Pause' : 'Play'}
           >
             {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
@@ -183,9 +166,10 @@ export const PersistentPlayer: React.FC = () => {
               max={duration || 100}
               step={0.1}
               value={currentTime}
+              disabled={!activeProject?.audioUrl}
               onChange={handleSeek}
               aria-label="Playback position"
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
             />
           </div>
           <span className="w-10">{formatTime(duration)}</span>

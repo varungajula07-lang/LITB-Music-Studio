@@ -9,7 +9,7 @@ export interface AnalyzedAudioResult {
   markers: SectionMarker[];
 }
 
-export async function analyzeAudioFile(file: File, barCount = 160): Promise<AnalyzedAudioResult> {
+export async function analyzeAudioFile(file: Blob, barCount = 160): Promise<AnalyzedAudioResult> {
   const arrayBuffer = await file.arrayBuffer();
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new AudioCtx();
@@ -20,40 +20,42 @@ export async function analyzeAudioFile(file: File, barCount = 160): Promise<Anal
     const sampleRate = audioBuffer.sampleRate;
     const channels: 'Stereo' | 'Mono' = audioBuffer.numberOfChannels > 1 ? 'Stereo' : 'Mono';
 
-    const channelData = audioBuffer.getChannelData(0);
-    const totalSamples = channelData.length;
-    const blockSize = Math.max(1, Math.floor(totalSamples / barCount));
+    const channelData = Array.from({ length: audioBuffer.numberOfChannels }, (_, index) =>
+      audioBuffer.getChannelData(index)
+    );
+    const frameCount = audioBuffer.length;
+    const totalSamples = frameCount * channelData.length;
 
     const peaks: number[] = [];
     let sumSquares = 0;
     let maxPeak = 0;
 
-    for (let i = 0; i < totalSamples; i++) {
-      const sample = channelData[i];
-      const abs = Math.abs(sample);
-      if (abs > maxPeak) maxPeak = abs;
-      sumSquares += sample * sample;
+    for (const samples of channelData) {
+      for (let i = 0; i < samples.length; i++) {
+        const sample = samples[i];
+        const abs = Math.abs(sample);
+        if (abs > maxPeak) maxPeak = abs;
+        sumSquares += sample * sample;
+      }
     }
 
     for (let b = 0; b < barCount; b++) {
-      const start = b * blockSize;
-      const end = Math.min(start + blockSize, totalSamples);
+      const start = Math.floor((b * frameCount) / barCount);
+      const end = Math.floor(((b + 1) * frameCount) / barCount);
       let blockMax = 0;
-      for (let i = start; i < end; i++) {
-        const abs = Math.abs(channelData[i]);
-        if (abs > blockMax) blockMax = abs;
+      for (const samples of channelData) {
+        for (let i = start; i < end; i++) {
+          const abs = Math.abs(samples[i]);
+          if (abs > blockMax) blockMax = abs;
+        }
       }
       peaks.push(Number(Math.min(1, blockMax).toFixed(3)));
     }
 
     const rms = Math.sqrt(sumSquares / Math.max(1, totalSamples));
-    const rmsDb = rms > 0 ? Number((20 * Math.log10(rms)).toFixed(1)) : -60.0;
-    const truePeakDb = maxPeak > 0 ? Number((20 * Math.log10(maxPeak)).toFixed(1)) : -60.0;
-    const dynamicRangeDb = Number(Math.max(1, Math.abs(truePeakDb - rmsDb) + 3.2).toFixed(1));
-    const integratedLufs = Number((rmsDb - 0.6).toFixed(1));
-    const isStreamingReady = integratedLufs <= -11 && integratedLufs >= -18 && truePeakDb <= -0.5;
-
-    // Energy-based hook detection over 8-second windows
+    const rmsDb = rms > 0 ? Number((20 * Math.log10(rms)).toFixed(1)) : Number.NEGATIVE_INFINITY;
+    const samplePeakDb =
+      maxPeak > 0 ? Number((20 * Math.log10(maxPeak)).toFixed(1)) : Number.NEGATIVE_INFINITY;
     const markers = detectSectionsFromPeaks(peaks, duration);
 
     return {
@@ -62,11 +64,8 @@ export async function analyzeAudioFile(file: File, barCount = 160): Promise<Anal
       channels,
       peaks,
       loudness: {
-        integratedLufs,
-        truePeakDb,
         rmsDb,
-        dynamicRangeDb,
-        isStreamingReady,
+        samplePeakDb,
       },
       markers,
     };
@@ -76,7 +75,7 @@ export async function analyzeAudioFile(file: File, barCount = 160): Promise<Anal
 }
 
 function detectSectionsFromPeaks(peaks: number[], duration: number): SectionMarker[] {
-  if (duration <= 0 || peaks.length === 0) {
+  if (duration <= 0 || peaks.length === 0 || peaks.every((peak) => peak === 0)) {
     return [];
   }
 
@@ -106,7 +105,6 @@ function detectSectionsFromPeaks(peaks: number[], duration: number): SectionMark
       startTime: hook1Start,
       endTime: hook1End,
       isHook: true,
-      confidence: 94,
     },
   ];
 

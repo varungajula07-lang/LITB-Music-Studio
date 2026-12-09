@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
-import { Search, Bell, Menu } from 'lucide-react';
+import { Search, Bell, Menu, UserRound } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -64,8 +64,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
           type="button"
           onClick={() =>
             pushToast({
-              title: 'All systems operational',
-              description: 'Audio engine and export pipeline are ready.',
+              title: 'No notifications yet',
               variant: 'info',
             })
           }
@@ -73,16 +72,17 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileNav }) => {
           aria-label="Notifications"
         >
           <Bell className="w-4 h-4" />
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#FFB547]" />
         </button>
 
         <div className="flex items-center gap-2 pl-2 pr-3 py-1 rounded-full bg-[#181A20] border border-white/[0.08]">
           <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#FFB547] to-[#E58A35] text-[#101114] text-[11px] font-bold flex items-center justify-center">
-            {initials || 'AM'}
+            {initials || <UserRound className="w-3.5 h-3.5" />}
           </div>
-          <span className="hidden md:inline text-xs font-medium text-[#F5F5F5]">
-            {fullName}
-          </span>
+          {fullName && (
+            <span className="hidden md:inline text-xs font-medium text-[#F5F5F5]">
+              {fullName}
+            </span>
+          )}
         </div>
       </div>
     </header>

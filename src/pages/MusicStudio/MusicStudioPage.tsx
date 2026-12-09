@@ -11,7 +11,6 @@ import {
   Repeat,
   ZoomIn,
   ZoomOut,
-  CheckCircle2,
   Sparkles,
   ImagePlus,
 } from 'lucide-react';
@@ -24,6 +23,8 @@ import { formatBytes, formatTime } from '../../utils/formatTime';
 import { VisualCustomization } from '../../types/studio';
 
 const SWATCHES = ['#FFB547', '#E58A35', '#34D399', '#60A5FA', '#F472B6'];
+
+const formatDb = (value: number) => (Number.isFinite(value) ? `${value} dB` : '−∞ dB');
 
 export const MusicStudioPage: React.FC = () => {
   const navigate = useNavigate();
@@ -41,6 +42,7 @@ export const MusicStudioPage: React.FC = () => {
   const setIsPlaying = useStudioStore((s) => s.setIsPlaying);
   const setCurrentTime = useStudioStore((s) => s.setCurrentTime);
   const toggleLoop = useStudioStore((s) => s.toggleLoop);
+  const addProject = useStudioStore((s) => s.addProject);
   const updateProject = useStudioStore((s) => s.updateProject);
   const updateProjectVisuals = useStudioStore((s) => s.updateProjectVisuals);
   const pushToast = useStudioStore((s) => s.pushToast);
@@ -50,31 +52,56 @@ export const MusicStudioPage: React.FC = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   const project = projects.find((p) => p.id === activeProjectId) ?? projects[0];
-  if (!project) return null;
 
-  const progress = project.duration > 0 ? currentTime / project.duration : 0;
-
-  const handleReplaceAudio = async (file: File) => {
+  const handleAudioImport = async (file: File) => {
     setIsAnalyzing(true);
     try {
       const analyzed = await analyzeAudioFile(file);
       const audioUrl = URL.createObjectURL(file);
-      updateProject(project.id, {
-        fileName: file.name,
-        fileSizeBytes: file.size,
-        duration: analyzed.duration,
-        sampleRate: analyzed.sampleRate,
-        channels: analyzed.channels,
-        audioUrl,
-        peaks: analyzed.peaks,
-        loudness: analyzed.loudness,
-        markers: analyzed.markers,
-      });
+      if (project) {
+        updateProject(project.id, {
+          fileName: file.name,
+          format: file.name.split('.').pop()?.toUpperCase() || 'AUDIO',
+          fileSizeBytes: file.size,
+          duration: analyzed.duration,
+          sampleRate: analyzed.sampleRate,
+          channels: analyzed.channels,
+          audioUrl,
+          peaks: analyzed.peaks,
+          loudness: analyzed.loudness,
+          markers: analyzed.markers,
+        });
+      } else {
+        const format = file.name.split('.').pop()?.toUpperCase() || 'AUDIO';
+        addProject({
+          id: `proj-${Date.now()}`,
+          title: file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' '),
+          format,
+          sampleRate: analyzed.sampleRate,
+          channels: analyzed.channels,
+          fileSizeBytes: file.size,
+          duration: analyzed.duration,
+          status: 'Active',
+          lastEdited: 'Just now',
+          createdAt: 'Today',
+          audioUrl,
+          fileName: file.name,
+          peaks: analyzed.peaks,
+          loudness: analyzed.loudness,
+          markers: analyzed.markers,
+          visuals: {
+            theme: 'Amber waves',
+            accentColor: '#FFB547',
+            stickerOverlay: 'None',
+            backgroundPhotoUrl: null,
+          },
+        });
+      }
       setCurrentTime(0);
       setIsPlaying(false);
       pushToast({
-        title: 'Audio replaced & analyzed',
-        description: `${file.name} · ${analyzed.loudness.integratedLufs} LUFS`,
+        title: project ? 'Audio replaced & analyzed' : 'Audio imported & analyzed',
+        description: `${file.name} · ${formatTime(analyzed.duration)}`,
         variant: 'success',
       });
     } catch {
@@ -88,12 +115,77 @@ export const MusicStudioPage: React.FC = () => {
     }
   };
 
+  const handleAnalyzeAgain = async () => {
+    if (!project) return;
+    setIsAnalyzing(true);
+    try {
+      const response = await fetch(project.audioUrl);
+      if (!response.ok) throw new Error('Unable to read the current audio file.');
+      const analyzed = await analyzeAudioFile(await response.blob());
+      updateProject(project.id, {
+        peaks: analyzed.peaks,
+        loudness: analyzed.loudness,
+        markers: analyzed.markers,
+      });
+      pushToast({ title: 'Audio analysis updated', variant: 'success' });
+    } catch (error) {
+      pushToast({
+        title: 'Audio analysis failed',
+        description: error instanceof Error ? error.message : 'Unable to analyze this audio file.',
+        variant: 'error',
+      });
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
   const handlePhotoUpload = (file: File) => {
+    if (!project) return;
     const url = URL.createObjectURL(file);
     updateProjectVisuals(project.id, { backgroundPhotoUrl: url });
     pushToast({ title: 'Background photo updated', variant: 'success' });
   };
 
+  if (!project) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22 }}
+        className="space-y-6"
+      >
+        <input
+          ref={audioInputRef}
+          type="file"
+          accept="audio/*"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void handleAudioImport(file);
+            e.target.value = '';
+          }}
+        />
+        <div>
+          <p className="text-[11px] font-semibold tracking-[0.18em] text-[#FFB547] uppercase">
+            The Mixing Room
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F5F5] mt-1">Music Studio</h1>
+        </div>
+        <Card className="p-10 text-center">
+          <Upload className="w-9 h-9 text-[#FFB547] mx-auto mb-4" />
+          <h2 className="text-lg font-semibold text-[#F5F5F5]">Import an audio file to get started.</h2>
+          <p className="text-sm text-[#A0A4AD] mt-2">
+            Your waveform and analysis will appear here after the file is loaded.
+          </p>
+          <Button className="mt-5" onClick={() => audioInputRef.current?.click()}>
+            Import Audio
+          </Button>
+        </Card>
+      </motion.div>
+    );
+  }
+
+  const progress = project.duration > 0 ? currentTime / project.duration : 0;
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -108,7 +200,7 @@ export const MusicStudioPage: React.FC = () => {
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) handleReplaceAudio(f);
+          if (f) void handleAudioImport(f);
           e.target.value = '';
         }}
       />
@@ -139,7 +231,7 @@ export const MusicStudioPage: React.FC = () => {
             onClick={() =>
               pushToast({
                 title: 'Project saved',
-                description: `${project.title} changes saved to workspace.`,
+                  description: `${project.title} changes are in the current workspace session.`,
                 variant: 'success',
               })
             }
@@ -164,18 +256,12 @@ export const MusicStudioPage: React.FC = () => {
           <div>
             <p className="text-sm font-medium text-[#F5F5F5]">{project.fileName}</p>
             <p className="text-xs text-[#A0A4AD]">
-              {project.channels} · {(project.sampleRate / 1000).toFixed(1)} kHz · {project.bitDepth}-bit ·{' '}
+              {project.channels} · {(project.sampleRate / 1000).toFixed(1)} kHz ·{' '}
               {formatBytes(project.fileSizeBytes)}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <span className="px-2.5 py-1 rounded-lg bg-white/5 text-xs font-mono text-[#F5F5F5]">
-            {project.bpm} BPM
-          </span>
-          <span className="px-2.5 py-1 rounded-lg bg-white/5 text-xs text-[#F5F5F5]">
-            {project.musicalKey}
-          </span>
           <Button
             variant="secondary"
             size="sm"
@@ -300,36 +386,19 @@ export const MusicStudioPage: React.FC = () => {
         {/* Loudness Analysis */}
         <Card className="p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-[#F5F5F5]">Loudness analysis</h3>
-            {project.loudness.isStreamingReady && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Streaming-ready
-              </span>
-            )}
+            <h3 className="text-base font-semibold text-[#F5F5F5]">Audio levels</h3>
           </div>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div className="p-3 rounded-lg bg-[#181A20] border border-white/[0.06]">
-              <p className="text-xs text-[#A0A4AD]">Integrated</p>
-              <p className="text-lg font-bold font-mono text-[#F5F5F5] mt-0.5">
-                {project.loudness.integratedLufs} LUFS
-              </p>
-            </div>
-            <div className="p-3 rounded-lg bg-[#181A20] border border-white/[0.06]">
-              <p className="text-xs text-[#A0A4AD]">True peak</p>
-              <p className="text-lg font-bold font-mono text-[#F5F5F5] mt-0.5">
-                {project.loudness.truePeakDb} dB
-              </p>
-            </div>
-            <div className="p-3 rounded-lg bg-[#181A20] border border-white/[0.06]">
               <p className="text-xs text-[#A0A4AD]">RMS level</p>
               <p className="text-lg font-bold font-mono text-[#F5F5F5] mt-0.5">
-                {project.loudness.rmsDb} dB
+                {formatDb(project.loudness.rmsDb)}
               </p>
             </div>
             <div className="p-3 rounded-lg bg-[#181A20] border border-white/[0.06]">
-              <p className="text-xs text-[#A0A4AD]">Dynamic range</p>
+              <p className="text-xs text-[#A0A4AD]">Sample peak</p>
               <p className="text-lg font-bold font-mono text-[#F5F5F5] mt-0.5">
-                {project.loudness.dynamicRangeDb} dB
+                {formatDb(project.loudness.samplePeakDb)}
               </p>
             </div>
           </div>
@@ -359,23 +428,20 @@ export const MusicStudioPage: React.FC = () => {
                       {formatTime(hook.startTime)} – {formatTime(hook.endTime)}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-[#FFB547]">
-                    {hook.confidence ?? 92}%
-                  </span>
                 </button>
               ))}
+            {!project.markers.some((marker) => marker.isHook) && (
+              <p className="rounded-lg bg-[#181A20] border border-white/[0.06] p-3 text-xs text-[#A0A4AD]">
+                No high-energy section detected.
+              </p>
+            )}
           </div>
           <Button
             variant="secondary"
             size="sm"
             className="w-full"
-            onClick={() =>
-              pushToast({
-                title: 'Hook analysis complete',
-                description: 'Detected peak energy sections on timeline.',
-                variant: 'info',
-              })
-            }
+            isLoading={isAnalyzing}
+            onClick={() => void handleAnalyzeAgain()}
           >
             Analyze again
           </Button>

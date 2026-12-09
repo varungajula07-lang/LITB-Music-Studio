@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Search, FolderOpen, ArrowRight, X } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
+import { formatTime } from '../../utils/formatTime';
 
 export const QuickSearchModal: React.FC = () => {
   const open = useStudioStore((s) => s.quickSearchOpen);
@@ -15,7 +16,7 @@ export const QuickSearchModal: React.FC = () => {
   const filtered = projects.filter(
     (p) =>
       p.title.toLowerCase().includes(query.toLowerCase()) ||
-      p.subtitle.toLowerCase().includes(query.toLowerCase()) ||
+      p.fileName.toLowerCase().includes(query.toLowerCase()) ||
       p.format.toLowerCase().includes(query.toLowerCase())
   );
 
@@ -76,7 +77,7 @@ export const QuickSearchModal: React.FC = () => {
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-[#F5F5F5] truncate">{p.title}</p>
                         <p className="text-xs text-[#A0A4AD] truncate">
-                          {p.subtitle} · {p.format} · {p.bpm} BPM
+                          {p.fileName} · {p.format} · {formatTime(p.duration)}
                         </p>
                       </div>
                     </div>

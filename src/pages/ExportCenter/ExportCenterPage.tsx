@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Download, Music, Video, Play, CheckCircle2 } from 'lucide-react';
+import { Download, Music, Video, Play, CheckCircle2, Upload } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
 import { useStudioStore } from '../../store/useStudioStore';
@@ -9,10 +10,12 @@ import { exportProjectToVideo } from '../../services/mp4Exporter';
 import { formatBytes } from '../../utils/formatTime';
 
 export const ExportCenterPage: React.FC = () => {
+  const navigate = useNavigate();
   const projects = useStudioStore((s) => s.projects);
   const activeProjectId = useStudioStore((s) => s.activeProjectId);
   const exportsList = useStudioStore((s) => s.exports);
   const setActiveProject = useStudioStore((s) => s.setActiveProject);
+  const setIsPlaying = useStudioStore((s) => s.setIsPlaying);
   const addExportRecord = useStudioStore((s) => s.addExportRecord);
   const addActivity = useStudioStore((s) => s.addActivity);
   const pushToast = useStudioStore((s) => s.pushToast);
@@ -26,7 +29,6 @@ export const ExportCenterPage: React.FC = () => {
   const [isExportingMp4, setIsExportingMp4] = useState(false);
 
   const project = projects.find((p) => p.id === activeProjectId) ?? projects[0];
-  if (!project) return null;
 
   const triggerDownload = (blob: Blob, fileName: string) => {
     const url = URL.createObjectURL(blob);
@@ -40,12 +42,11 @@ export const ExportCenterPage: React.FC = () => {
   };
 
   const handleExportMp3 = async () => {
+    if (!project) return;
     setIsExportingMp3(true);
     try {
       const blob = await exportProjectToMp3(
         project.audioUrl,
-        project.peaks,
-        project.duration,
         bitrate,
         sampleRate
       );
@@ -86,6 +87,7 @@ export const ExportCenterPage: React.FC = () => {
   };
 
   const handleExportMp4 = async () => {
+    if (!project) return;
     setIsExportingMp4(true);
     try {
       const { blob, extension } = await exportProjectToVideo(project, resolution);
@@ -102,6 +104,12 @@ export const ExportCenterPage: React.FC = () => {
         createdAt: 'Just now',
         status: 'Completed',
         downloadUrl,
+      });
+      addActivity({
+        title: 'Video exported',
+        detail: `${fileName} (${formatBytes(blob.size)})`,
+        timestamp: 'Just now',
+        type: 'success',
       });
       pushToast({
         title: 'Video export complete',
@@ -134,7 +142,7 @@ export const ExportCenterPage: React.FC = () => {
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F5F5] mt-1">Export Center</h1>
         </div>
-        <select
+        {project && <select
           value={project.id}
           onChange={(e) => setActiveProject(e.target.value)}
           className="rounded-lg bg-[#20232A] border border-white/10 px-3.5 py-2 text-sm text-[#F5F5F5] focus:outline-none focus:border-[#FFB547]"
@@ -144,10 +152,11 @@ export const ExportCenterPage: React.FC = () => {
               {p.title}
             </option>
           ))}
-        </select>
+        </select>}
       </div>
 
       {/* 2-Column Export Cards */}
+      {project ? <>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* MP3 Card */}
         <Card className="p-6 space-y-5">
@@ -283,7 +292,7 @@ export const ExportCenterPage: React.FC = () => {
                   key={i}
                   className="flex-1 rounded-full"
                   style={{
-                    height: `${Math.max(20, p * 100)}%`,
+                    height: `${p * 100}%`,
                     backgroundColor: project.visuals.accentColor,
                   }}
                 />
@@ -293,29 +302,38 @@ export const ExportCenterPage: React.FC = () => {
           <div>
             <h3 className="text-base font-semibold text-[#F5F5F5]">Ready for your audience.</h3>
             <p className="text-xs text-[#A0A4AD] mt-1">
-              Audio normalized to {project.loudness.integratedLufs} LUFS · No clipping detected
+              {project.fileName}
             </p>
           </div>
         </div>
         <Button
           variant="secondary"
           leftIcon={<Play className="w-4 h-4 fill-current" />}
-          onClick={() =>
-            pushToast({
-              title: 'Preview ready',
-              description: `${project.title} (${project.visuals.theme})`,
-              variant: 'info',
-            })
-          }
+          onClick={() => {
+            setActiveProject(project.id);
+            setIsPlaying(true);
+          }}
         >
-          Preview
+          Play preview
         </Button>
       </Card>
+      </> : (
+        <Card className="p-10 text-center">
+          <Upload className="w-9 h-9 text-[#FFB547] mx-auto mb-4" />
+          <h2 className="text-lg font-semibold text-[#F5F5F5]">No project is ready to export.</h2>
+          <p className="text-sm text-[#A0A4AD] mt-2">Import an audio file to create your first project.</p>
+          <Button className="mt-5" onClick={() => navigate('/studio')}>
+            Import Audio
+          </Button>
+        </Card>
+      )}
 
       {/* Recent Exports */}
       <Card className="p-5">
         <h3 className="text-base font-semibold text-[#F5F5F5] mb-4">Recent exports</h3>
-        <div className="overflow-x-auto">
+        {exportsList.length === 0 ? (
+          <p className="py-8 text-center text-sm text-[#A0A4AD]">No exports yet.</p>
+        ) : <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#A0A4AD]">
@@ -354,7 +372,7 @@ export const ExportCenterPage: React.FC = () => {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
       </Card>
     </motion.div>
   );

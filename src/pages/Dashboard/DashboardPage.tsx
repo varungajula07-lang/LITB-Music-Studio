@@ -12,11 +12,13 @@ import {
   MoreHorizontal,
   CheckCircle2,
   Sparkles,
+  AudioWaveform,
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
 import { useStudioStore } from '../../store/useStudioStore';
 import { analyzeAudioFile } from '../../services/audioAnalyzer';
+import { formatBytes, formatTime } from '../../utils/formatTime';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -26,37 +28,28 @@ export const DashboardPage: React.FC = () => {
   const activeProjectId = useStudioStore((s) => s.activeProjectId);
   const exportsList = useStudioStore((s) => s.exports);
   const activities = useStudioStore((s) => s.activities);
-  const fullName = useStudioStore((s) => s.settings.fullName);
   const setActiveProject = useStudioStore((s) => s.setActiveProject);
   const addProject = useStudioStore((s) => s.addProject);
   const addActivity = useStudioStore((s) => s.addActivity);
   const pushToast = useStudioStore((s) => s.pushToast);
 
-  const firstName = fullName.split(' ')[0] || 'Alex';
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0];
 
   const handleImportAudio = async (file: File) => {
     try {
       const analyzed = await analyzeAudioFile(file);
-      const ext = file.name.split('.').pop()?.toUpperCase();
-      const format =
-        ext === 'WAV' || ext === 'MP3' || ext === 'FLAC' || ext === 'AIFF' ? ext : 'WAV';
+      const format = file.name.split('.').pop()?.toUpperCase() || 'AUDIO';
       const title = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
       const audioUrl = URL.createObjectURL(file);
 
       addProject({
         id: `proj-${Date.now()}`,
         title,
-        subtitle: 'Imported Master',
-        artist: fullName,
         format,
         sampleRate: analyzed.sampleRate,
-        bitDepth: 24,
         channels: analyzed.channels,
         fileSizeBytes: file.size,
         duration: analyzed.duration,
-        bpm: 120,
-        musicalKey: 'C minor',
         status: 'Active',
         lastEdited: 'Just now',
         createdAt: 'Today',
@@ -74,7 +67,7 @@ export const DashboardPage: React.FC = () => {
       });
       addActivity({
         title: 'Audio imported',
-        detail: `${file.name} analyzed (${analyzed.loudness.integratedLufs} LUFS)`,
+        detail: `${file.name} · ${formatTime(analyzed.duration)}`,
         timestamp: 'Just now',
         type: 'success',
       });
@@ -93,11 +86,18 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
+  const totalDuration = projects.reduce((total, project) => total + project.duration, 0);
+  const totalSize = projects.reduce((total, project) => total + project.fileSizeBytes, 0);
   const stats = [
-    { label: 'Total projects', value: String(projects.length), sub: 'Active workspace', icon: FolderOpen },
-    { label: 'Audio processed', value: '18.6 hrs', sub: 'Across all sessions', icon: Clock },
-    { label: 'Exports created', value: String(exportsList.length + 140), sub: '98% success rate', icon: Download },
-    { label: 'Storage used', value: '18.4 GB', sub: 'of 50 GB available', icon: HardDrive },
+    { label: 'Total projects', value: String(projects.length), sub: 'In this workspace', icon: FolderOpen },
+    {
+      label: 'Audio duration',
+      value: totalDuration > 0 ? formatTime(totalDuration) : '—',
+      sub: 'Across imported audio',
+      icon: Clock,
+    },
+    { label: 'Exports created', value: String(exportsList.length), sub: 'Generated in this session', icon: Download },
+    { label: 'Storage used', value: formatBytes(totalSize), sub: 'Across current projects', icon: HardDrive },
   ];
 
   return (
@@ -126,14 +126,14 @@ export const DashboardPage: React.FC = () => {
             Your Creative Workspace
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F5F5] mt-1">
-            Good evening, {firstName}.
+            {activeProject ? `Welcome back to your studio.` : 'Welcome to your studio.'}
           </h1>
         </div>
         <Button
           leftIcon={<Plus className="w-4 h-4" />}
           onClick={() => fileInputRef.current?.click()}
         >
-          New project
+          Create project
         </Button>
       </div>
 
@@ -142,44 +142,61 @@ export const DashboardPage: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
           <div className="space-y-3 max-w-xl">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.16em] text-[#FFB547] uppercase">
-              <Sparkles className="w-3 h-3" /> Pick up where you left off
+              <Sparkles className="w-3 h-3" /> {activeProject ? 'Pick up where you left off' : 'Start creating'}
             </span>
             <h2 className="text-xl sm:text-2xl font-bold text-[#F5F5F5]">
-              A little closer to your next great sound.
+              {activeProject ? 'A little closer to your next great sound.' : 'Your next sound starts here.'}
             </h2>
             {activeProject && (
               <p className="text-sm text-[#A0A4AD]">
-                <span className="text-[#F5F5F5] font-medium">{activeProject.title}</span> ·{' '}
-                {activeProject.subtitle} · Last edited {activeProject.lastEdited}
+                <span className="text-[#F5F5F5] font-medium">{activeProject.title}</span> · Last edited {activeProject.lastEdited}
+              </p>
+            )}
+            {!activeProject && (
+              <p className="text-sm text-[#A0A4AD]">
+                No projects yet. Create your first project by importing audio.
               </p>
             )}
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Button
-                leftIcon={<Play className="w-4 h-4 fill-current" />}
-                onClick={() => navigate('/studio')}
-              >
-                Resume session
-              </Button>
-              <Button
-                variant="secondary"
-                leftIcon={<Upload className="w-4 h-4" />}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Import audio
-              </Button>
+              {activeProject ? (
+                <Button
+                  leftIcon={<Play className="w-4 h-4 fill-current" />}
+                  onClick={() => navigate('/studio')}
+                >
+                  Resume session
+                </Button>
+              ) : (
+                <Button
+                  leftIcon={<Upload className="w-4 h-4" />}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  Import audio
+                </Button>
+              )}
+              {activeProject && (
+                <Button
+                  variant="secondary"
+                  leftIcon={<Upload className="w-4 h-4" />}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  Import audio
+                </Button>
+              )}
             </div>
           </div>
 
           {/* Decorative Amber Waveform */}
-          <div className="hidden md:flex items-end gap-1 h-24 px-4 opacity-85">
-            {(activeProject?.peaks.slice(0, 36) ?? []).map((peak, i) => (
+          {activeProject && (
+            <div className="hidden md:flex items-end gap-1 h-24 px-4 opacity-85">
+            {activeProject.peaks.slice(0, 36).map((peak, i) => (
               <div
                 key={i}
                 className="w-1.5 rounded-full bg-gradient-to-t from-[#E58A35] to-[#FFB547]"
-                style={{ height: `${Math.max(16, peak * 100)}%` }}
+                style={{ height: `${peak * 100}%` }}
               />
             ))}
-          </div>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -204,7 +221,7 @@ export const DashboardPage: React.FC = () => {
 
       {/* Lower 2-Column Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Recent Projects Table */}
+        {/* Recent Projects */}
         <Card className="lg:col-span-2 p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-semibold text-[#F5F5F5]">Recent projects</h3>
@@ -215,7 +232,15 @@ export const DashboardPage: React.FC = () => {
               View all
             </button>
           </div>
-          <div className="overflow-x-auto">
+          {projects.length === 0 ? (
+            <div className="py-8 text-center">
+              <AudioWaveform className="w-8 h-8 text-[#FFB547] mx-auto mb-3" />
+              <p className="text-sm font-medium text-[#F5F5F5]">No projects yet. Create your first project.</p>
+              <Button className="mt-4" size="sm" onClick={() => fileInputRef.current?.click()}>
+                Create project
+              </Button>
+            </div>
+          ) : <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#A0A4AD]">
@@ -237,7 +262,7 @@ export const DashboardPage: React.FC = () => {
                   >
                     <td className="py-3 pr-3">
                       <p className="font-medium text-[#F5F5F5]">{project.title}</p>
-                      <p className="text-xs text-[#A0A4AD]">{project.subtitle}</p>
+                      <p className="text-xs text-[#A0A4AD]">{project.fileName}</p>
                     </td>
                     <td className="py-3 pr-3 text-xs text-[#A0A4AD]">{project.lastEdited}</td>
                     <td className="py-3 pr-3">
@@ -271,13 +296,18 @@ export const DashboardPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
         </Card>
 
         {/* Studio Activity Feed */}
         <Card className="p-5">
           <h3 className="text-base font-semibold text-[#F5F5F5] mb-4">Studio activity</h3>
-          <div className="space-y-4">
+          {activities.length === 0 ? (
+            <p className="py-8 text-center text-sm text-[#A0A4AD]">
+              Recent activity will appear here as you work.
+            </p>
+          ) : (
+            <div className="space-y-4">
             {activities.slice(0, 4).map((act) => (
               <div key={act.id} className="flex items-start gap-3">
                 <CheckCircle2
@@ -292,7 +322,8 @@ export const DashboardPage: React.FC = () => {
                 <span className="text-[11px] text-[#A0A4AD]/70 shrink-0">{act.timestamp}</span>
               </div>
             ))}
-          </div>
+            </div>
+          )}
         </Card>
       </div>
 
@@ -301,7 +332,7 @@ export const DashboardPage: React.FC = () => {
         <span className="uppercase tracking-[0.16em] text-[10px] font-semibold">
           Local Workspace
         </span>
-        <span>All changes saved · Synced just now</span>
+        <span>{projects.length} project{projects.length === 1 ? '' : 's'} in this session</span>
       </div>
     </motion.div>
   );

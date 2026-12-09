@@ -25,7 +25,7 @@ export const MyProjectsPage: React.FC = () => {
   const filtered = projects.filter((p) => {
     const matchesSearch =
       p.title.toLowerCase().includes(search.toLowerCase()) ||
-      p.subtitle.toLowerCase().includes(search.toLowerCase());
+      p.fileName.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === 'All' || p.status === statusFilter;
     const matchesFormat = formatFilter === 'All' || p.format === formatFilter;
     return matchesSearch && matchesStatus && matchesFormat;
@@ -58,7 +58,9 @@ export const MyProjectsPage: React.FC = () => {
           <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F5F5] mt-1">My Projects</h1>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-[#A0A4AD]">{projects.length} projects</span>
+          <span className="text-xs text-[#A0A4AD]">
+            {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+          </span>
           <Button leftIcon={<Plus className="w-4 h-4" />} onClick={() => navigate('/studio')}>
             New project
           </Button>
@@ -92,14 +94,24 @@ export const MyProjectsPage: React.FC = () => {
           className="rounded-lg bg-[#20232A] border border-white/10 px-3 py-2 text-sm text-[#F5F5F5]"
         >
           <option value="All">All formats</option>
-          <option value="WAV">WAV</option>
-          <option value="MP3">MP3</option>
-          <option value="FLAC">FLAC</option>
+          {Array.from(new Set(projects.map((project) => project.format)))
+            .sort()
+            .map((format) => (
+              <option key={format} value={format}>{format}</option>
+            ))}
         </select>
       </div>
 
       {/* 3x2 Project Card Grid */}
-      {filtered.length === 0 ? (
+      {projects.length === 0 ? (
+        <Card className="p-10 text-center">
+          <FolderOpen className="w-8 h-8 text-[#FFB547] mx-auto mb-2" />
+          <p className="text-sm text-[#F5F5F5]">Your saved projects will appear here.</p>
+          <Button className="mt-4" onClick={() => navigate('/studio')}>
+            Start Creating
+          </Button>
+        </Card>
+      ) : filtered.length === 0 ? (
         <Card className="p-10 text-center">
           <FolderOpen className="w-8 h-8 text-[#A0A4AD] mx-auto mb-2" />
           <p className="text-sm text-[#A0A4AD]">No projects match your current filters.</p>
@@ -121,7 +133,7 @@ export const MyProjectsPage: React.FC = () => {
                     <div
                       key={i}
                       className="flex-1 rounded-full bg-[#FFB547]/75"
-                      style={{ height: `${Math.max(15, peak * 100)}%` }}
+                      style={{ height: `${peak * 100}%` }}
                     />
                   ))}
                 </div>
@@ -133,7 +145,7 @@ export const MyProjectsPage: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-xs text-[#A0A4AD] mt-0.5">
-                    {p.subtitle} · {formatTime(p.duration)} · {p.bpm} BPM
+                    {p.fileName} · {formatTime(p.duration)}
                   </p>
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-white/[0.06] text-xs">
@@ -167,8 +179,7 @@ export const MyProjectsPage: React.FC = () => {
               {selectedProject.title}
             </p>
             <p className="text-xs text-[#A0A4AD]">
-              {selectedProject.subtitle} · {selectedProject.format} / {selectedProject.bitDepth}-bit ·{' '}
-              {formatBytes(selectedProject.fileSizeBytes)} · Created {selectedProject.createdAt}
+              {selectedProject.format} · {formatBytes(selectedProject.fileSizeBytes)} · Created {selectedProject.createdAt}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

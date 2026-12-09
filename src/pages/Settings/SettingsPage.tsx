@@ -3,14 +3,16 @@ import { motion } from 'framer-motion';
 import { Save } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
-import { ProgressBar } from '../../components/common/ProgressBar';
 import { useStudioStore } from '../../store/useStudioStore';
 import { StudioSettings } from '../../types/studio';
+import { formatBytes } from '../../utils/formatTime';
 
 export const SettingsPage: React.FC = () => {
   const settings = useStudioStore((s) => s.settings);
+  const projects = useStudioStore((s) => s.projects);
   const updateSettings = useStudioStore((s) => s.updateSettings);
   const pushToast = useStudioStore((s) => s.pushToast);
+  const sourceBytes = projects.reduce((total, project) => total + project.fileSizeBytes, 0);
 
   return (
     <motion.div
@@ -28,13 +30,13 @@ export const SettingsPage: React.FC = () => {
           <h1 className="text-2xl sm:text-3xl font-bold text-[#F5F5F5] mt-1">Settings</h1>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-[#A0A4AD]">All changes saved</span>
+          <span className="text-xs text-[#A0A4AD]">Current session</span>
           <Button
             leftIcon={<Save className="w-4 h-4" />}
             onClick={() =>
               pushToast({
-                title: 'Preferences saved',
-                description: 'Your studio settings have been updated.',
+                title: 'Preferences updated',
+                description: 'Preferences updated for this session.',
                 variant: 'success',
               })
             }
@@ -55,6 +57,7 @@ export const SettingsPage: React.FC = () => {
               <input
                 value={settings.fullName}
                 onChange={(e) => updateSettings({ fullName: e.target.value })}
+                placeholder="Your name"
                 className="w-full rounded-lg bg-[#181A20] border border-white/10 px-3 py-2 text-sm text-[#F5F5F5] focus:outline-none focus:border-[#FFB547]"
               />
             </div>
@@ -63,6 +66,7 @@ export const SettingsPage: React.FC = () => {
               <input
                 value={settings.email}
                 onChange={(e) => updateSettings({ email: e.target.value })}
+                placeholder="Your email address"
                 className="w-full rounded-lg bg-[#181A20] border border-white/10 px-3 py-2 text-sm text-[#F5F5F5] focus:outline-none focus:border-[#FFB547]"
               />
             </div>
@@ -86,7 +90,7 @@ export const SettingsPage: React.FC = () => {
                     {mode === 'graphite' ? 'Graphite dark' : 'Follow system'}
                   </p>
                   <p className="text-xs text-[#A0A4AD] mt-0.5">
-                    {mode === 'graphite' ? 'Confirmed Design 02' : 'Match OS theme'}
+                    {mode === 'graphite' ? 'Current studio theme' : 'Match OS theme'}
                   </p>
                 </button>
               ))}
@@ -105,6 +109,7 @@ export const SettingsPage: React.FC = () => {
                   }
                   className="w-full rounded-lg bg-[#181A20] border border-white/10 px-3 py-2 text-sm text-[#F5F5F5]"
                 >
+                  <option value="">Choose sample rate</option>
                   <option>44.1 kHz</option>
                   <option>48 kHz</option>
                   <option>96 kHz</option>
@@ -121,6 +126,7 @@ export const SettingsPage: React.FC = () => {
                   }
                   className="w-full rounded-lg bg-[#181A20] border border-white/10 px-3 py-2 text-sm text-[#F5F5F5]"
                 >
+                  <option value="">Choose playback buffer</option>
                   <option>256 samples</option>
                   <option>512 samples</option>
                   <option>1024 samples</option>
@@ -128,7 +134,7 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
             <label className="flex items-center justify-between pt-2 cursor-pointer">
-              <span className="text-sm text-[#F5F5F5]">Auto-normalize imports (-14 LUFS)</span>
+              <span className="text-sm text-[#F5F5F5]">Auto-normalize imports</span>
               <input
                 type="checkbox"
                 checked={settings.autoNormalizeImports}
@@ -154,6 +160,7 @@ export const SettingsPage: React.FC = () => {
                 }
                 className="w-full rounded-lg bg-[#181A20] border border-white/10 px-3 py-2 text-sm text-[#F5F5F5]"
               >
+                <option value="">Choose audio format</option>
                 <option>MP3 (320 kbps)</option>
                 <option>WAV (24-bit)</option>
                 <option>FLAC</option>
@@ -170,6 +177,7 @@ export const SettingsPage: React.FC = () => {
                 }
                 className="w-full rounded-lg bg-[#181A20] border border-white/10 px-3 py-2 text-sm text-[#F5F5F5]"
               >
+                <option value="">Choose video quality</option>
                 <option>1080p HD (16:9)</option>
                 <option>4K UHD (16:9)</option>
                 <option>1080p Vertical (9:16)</option>
@@ -179,13 +187,14 @@ export const SettingsPage: React.FC = () => {
 
           <Card className="p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[#F5F5F5]">Storage</h2>
+              <h2 className="text-base font-semibold text-[#F5F5F5]">Current workspace</h2>
               <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded bg-[#FFB547]/15 text-[#FFB547]">
-                Pro Plan
+                Local
               </span>
             </div>
-            <ProgressBar value={36.8} />
-            <p className="text-xs text-[#A0A4AD]">18.4 GB of 50 GB used across local projects</p>
+            <p className="text-xs text-[#A0A4AD]">
+              {projects.length} project{projects.length === 1 ? '' : 's'} · {formatBytes(sourceBytes)} of source audio in this session
+            </p>
           </Card>
 
           <Card className="p-5 space-y-3">
